@@ -28,7 +28,7 @@ def _f(name: str, default: float) -> float:
 class Config:
     # Palavra de ativação
     model_dir: Path = field(default_factory=lambda: Path(os.environ.get("GATO_VOSK_MODEL", ROOT / "models" / "vosk-model-small-pt-0.3")))
-    wake_phrases: tuple[str, ...] = ("ei gato", "hei gato", "oi gato", "hey gato")
+    wake_phrases: tuple[str, ...] = ("ei gato", "hei gato", "oi gato")
     wake_min_conf: float = field(default_factory=lambda: _f("GATO_WAKE_MIN_CONF", 0.80))
     # Canal de voz do Hermes (contrato v1 do voz-hermes)
     voz_url: str = field(default_factory=lambda: os.environ.get("GATO_VOZ_URL", "ws://127.0.0.1:4850/voz/ws"))

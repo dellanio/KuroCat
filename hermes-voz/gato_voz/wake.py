@@ -16,16 +16,25 @@ def normalize(text: str) -> str:
     return " ".join(text.lower().replace(",", " ").split())
 
 
+# Palavras parecidas com "gato" entram na gramática como isca: sem elas o
+# reconhecedor força "garoto"/"prato" a virar "gato" (medido na bancada).
+DECOYS = ("garoto", "garota", "prato", "pato", "rato", "gata", "gente", "gosto", "gado",
+          "jato", "fato", "mato", "peguei", "quero", "ei", "oi", "hei")
+
+
 def is_wake(result: dict, phrases: tuple[str, ...], min_conf: float) -> bool:
-    """Decide a partir do JSON final do Vosk (com SetWords(True))."""
-    text = normalize(result.get("text", ""))
-    if not text or text not in phrases:
-        return False
+    """Ativa se uma frase de ativação aparece em sequência no resultado (pode vir seguida de comando)."""
     words = result.get("result") or []
-    gato = [w for w in words if w.get("word") == "gato"]
-    if not gato:
-        return False
-    return min(w.get("conf", 0.0) for w in gato) >= min_conf
+    toks = [w.get("word", "") for w in words]
+    for ph in phrases:
+        pw = ph.split()
+        n = len(pw)
+        for i in range(len(toks) - n + 1):
+            if toks[i:i + n] == pw:
+                gato = [w for w in words[i:i + n] if w.get("word") == "gato"]
+                if gato and min(w.get("conf", 0.0) for w in gato) >= min_conf:
+                    return True
+    return False
 
 
 class WakeDetector:
@@ -38,7 +47,7 @@ class WakeDetector:
         self._model = Model(str(model_dir))
         self._phrases = phrases
         self._min_conf = min_conf
-        grammar = json.dumps([*phrases, "[unk]"], ensure_ascii=False)
+        grammar = json.dumps([*phrases, *DECOYS, "[unk]"], ensure_ascii=False)
         self._rec = KaldiRecognizer(self._model, SAMPLE_RATE, grammar)
         self._rec.SetWords(True)
         self.last: dict = {}

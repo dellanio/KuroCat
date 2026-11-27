@@ -8,12 +8,14 @@ from gato_voz.canal import Conversation
 from gato_voz.config import Config
 from gato_voz.wake import is_wake
 
-PHRASES = ("ei gato", "hei gato", "oi gato", "hey gato")
+PHRASES = ("ei gato", "hei gato", "oi gato")
 
 
 def test_is_wake_aceita_frase_com_confianca():
     r = {"text": "ei gato", "result": [{"word": "ei", "conf": 0.6}, {"word": "gato", "conf": 0.95}]}
     assert is_wake(r, PHRASES, 0.8)
+    r = {"text": "hei gato [unk]", "result": [{"word": "hei", "conf": 0.4}, {"word": "gato", "conf": 1.0}, {"word": "[unk]", "conf": 0.7}]}
+    assert is_wake(r, PHRASES, 0.8)  # ativação seguida de comando
 
 
 def test_is_wake_rejeita_baixa_confianca_e_unk():
