@@ -1,0 +1,6 @@
+.venv/
+models/
+.env
+__pycache__/
+tests/fixtures/*.wav
+tests/fixtures/*.mp3

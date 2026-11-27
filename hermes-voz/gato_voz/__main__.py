@@ -1,0 +1,68 @@
+"""Uso: uv run gato-voz [--listar-dispositivos] [--teste-kuro]"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+
+from . import config
+from .kuro import Kuro
+
+log = logging.getLogger("gato_voz")
+
+
+async def _loop(cfg: config.Config) -> None:
+    from .audio import Mic, Speaker
+    from .canal import Conversation
+    from .wake import WakeDetector
+
+    kuro = Kuro(cfg.kuro_url)
+    detector = WakeDetector(cfg.model_dir, cfg.wake_phrases, cfg.wake_min_conf)
+    loop = asyncio.get_running_loop()
+    mic = Mic(loop, cfg.input_device)
+    speaker = Speaker(cfg.output_device)
+    mic.start()
+    log.info("pronto: diga “Ei, gato” (canal %s)", cfg.voz_url)
+    await kuro.bubble("Diga “Ei, gato” para falar com o Hermes 🐾", ttl_ms=5000)
+    try:
+        while True:
+            chunk = await mic.queue.get()
+            if detector.feed(chunk):
+                log.info("ativado: %s", detector.last)
+                await Conversation(cfg, mic.queue, speaker, kuro).run()
+                detector.reset()
+                mic.drain()
+                log.info("voltando a esperar “Ei, gato”")
+    finally:
+        mic.stop()
+        speaker.close()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="gato-voz")
+    ap.add_argument("--listar-dispositivos", action="store_true")
+    ap.add_argument("--teste-kuro", action="store_true", help="manda eventos de teste ao KuroCat e sai")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    a = ap.parse_args()
+    logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(asctime)s %(message)s")
+    cfg = config.load()
+    if a.listar_dispositivos:
+        import sounddevice as sd
+
+        print(sd.query_devices())
+        return
+    if a.teste_kuro:
+        async def t():
+            k = Kuro(cfg.kuro_url)
+            print("wake", await k.action("wake", sound=True))
+            print("status", await k.status("waiting", "Miau? Pode falar.", ttl_ms=4000))
+        asyncio.run(t())
+        return
+    try:
+        asyncio.run(_loop(cfg))
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
