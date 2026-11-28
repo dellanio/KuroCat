@@ -36,7 +36,7 @@ M = {
     "laranja": mat("Bochecha laranja", (1.0, 0.32, 0.04), 0.7, 0.05),
     "branco": mat("Pena marfim", (1.0, 0.86, 0.48), 0.85, 0.05),
     "bico": mat("Bico", (0.98, 0.78, 0.70), 0.35),
-    "olho": mat("Olho rubi", (0.30, 0.01, 0.03), 0.08),
+    "olho": mat("Olho", (0.01, 0.01, 0.015), 0.08),
     "brilho": mat("Brilho do olho", (1, 1, 1), 0.1, emit=3.0),
     "rosa": mat("Almofadinha", (1.0, 0.55, 0.62), 0.6, 0.15),
     "pe": mat("Pezinho", (1.0, 0.70, 0.68), 0.5),
