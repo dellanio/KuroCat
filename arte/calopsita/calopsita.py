@@ -1,4 +1,4 @@
-"""Calopsita chibi com mãos fofinhas — gera .blend, .glb e render de prévia.
+"""Calopsita lutino (toda amarelinha) chibi com mãos fofinhas — gera .blend, .glb e render de prévia.
 Uso: blender -b -P calopsita.py -- <pasta_saida>
 """
 import math
@@ -30,16 +30,16 @@ def mat(name, rgb, rough=0.6, sss=0.0, emit=0.0):
 
 
 M = {
-    "cinza": mat("Pena cinza", (0.16, 0.16, 0.19), 0.85, 0.05),
-    "amarelo": mat("Pena amarela", (1.0, 0.82, 0.25), 0.8, 0.08),
-    "creme": mat("Pena creme", (1.0, 0.93, 0.70), 0.85, 0.08),
-    "laranja": mat("Bochecha laranja", (1.0, 0.38, 0.10), 0.7, 0.05),
-    "branco": mat("Pena branca", (0.92, 0.92, 0.95), 0.85, 0.05),
-    "bico": mat("Bico", (0.80, 0.62, 0.58), 0.35),
-    "olho": mat("Olho", (0.01, 0.01, 0.015), 0.08),
+    "cinza": mat("Pena lutino", (1.0, 0.66, 0.10), 0.85, 0.08),
+    "amarelo": mat("Pena amarela", (1.0, 0.56, 0.02), 0.8, 0.08),
+    "creme": mat("Pena creme", (1.0, 0.80, 0.32), 0.85, 0.08),
+    "laranja": mat("Bochecha laranja", (1.0, 0.32, 0.04), 0.7, 0.05),
+    "branco": mat("Pena marfim", (1.0, 0.86, 0.48), 0.85, 0.05),
+    "bico": mat("Bico", (0.98, 0.78, 0.70), 0.35),
+    "olho": mat("Olho rubi", (0.30, 0.01, 0.03), 0.08),
     "brilho": mat("Brilho do olho", (1, 1, 1), 0.1, emit=3.0),
     "rosa": mat("Almofadinha", (1.0, 0.55, 0.62), 0.6, 0.15),
-    "pe": mat("Pezinho", (0.85, 0.62, 0.62), 0.5),
+    "pe": mat("Pezinho", (1.0, 0.70, 0.68), 0.5),
 }
 
 parts = []
@@ -175,8 +175,8 @@ world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.05, 0.03,
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
 
 for name, loc, energy, color in [("Chave", (2.5, -3.5, 4.5), 650, (1, 0.95, 0.9)),
-                                 ("Preenchimento", (-3, -2.5, 2.5), 350, (0.6, 0.7, 1.0)),
-                                 ("Contorno", (0, 3.5, 3.5), 600, (0.75, 0.55, 1.0))]:
+                                 ("Preenchimento", (-3, -2.5, 2.5), 300, (1.0, 0.95, 0.85)),
+                                 ("Contorno", (0, 3.5, 3.5), 450, (0.85, 0.7, 1.0))]:
     bpy.ops.object.light_add(type="AREA", location=loc)
     L = bpy.context.active_object
     L.name = name
