@@ -14,6 +14,8 @@ const pulse = (e: KuroCatEngine, vk: number, t: number, period: number) => {
 
 const scenes: Scene[] = [
   { title: 'parada (olhando)', run: () => {} },
+  { title: 'olhar: mouse no canto esquerdo de cima', run: (e) => e.onWindowCursor(-0.6, -0.8, false) },
+  { title: 'olhar: mouse no canto direito de baixo', run: (e) => e.onWindowCursor(1.6, 1.4, false) },
   { title: 'digitando com as duas mãos', run: (e, t) => { pulse(e, VK_A, t, 240); pulse(e, VK_L, t + 120, 240); } },
   { title: 'cauda na tecla (espaço)', setup: (e) => { e.setTailKeyConfig('custom', ['space']); e.onKeyDown(VK_SPACE, false); }, run: () => {} },
   { title: 'mão no mouse', run: (e, t) => { if (t % 300 < 16) { e.onMouseDown('left'); setTimeout(() => e.onMouseUp('left'), 120); } } },
@@ -47,7 +49,7 @@ setInterval(() => {
   for (const { e, s } of engines) s.run(e, t);
   if (new URLSearchParams(location.search).has('debug')) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const r = (engines[2].e as any).dafeiyu;
-    document.title = JSON.stringify({ ph: r.tail.phase.toFixed(2), rx: r.tail.relX | 0, ry: r.tail.relY | 0, held: r.tail.heldVks.size, tx: r.tail.slapTargetX | 0, ty: r.tail.slapTargetY | 0 });
+    const r = (engines[2].e as any).dafeiyu; const q = (engines[1].e as any).dafeiyu;
+    document.title = JSON.stringify({ g1: [q.eyeGazeX.toFixed(1), q.eyeGazeY.toFixed(1)], g2: [r.eyeGazeX.toFixed(1), r.eyeGazeY.toFixed(1)], ph: r.tail.phase.toFixed(2), rx: r.tail.relX | 0, ry: r.tail.relY | 0, held: r.tail.heldVks.size, tx: r.tail.slapTargetX | 0, ty: r.tail.slapTargetY | 0 });
   }
 }, 16);

@@ -62,6 +62,33 @@ def limpar_baloes(a: np.ndarray, reg: tuple[int, int, int, int], session) -> np.
     return out
 
 
+def tapar_buracos(a: np.ndarray, max_area: int = 400) -> np.ndarray:
+    """Buracos pequenos de transparência dentro do corpo (ex.: brilho branco do olho que a IA
+    tratou como fundo) voltam a ser opacos."""
+    transp = (a[..., 3] < 128).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(transp, connectivity=4)
+    h, w = transp.shape
+    for i in range(1, n):
+        x, y, bw, bh, area = st[i]
+        toca_borda = x == 0 or y == 0 or x + bw >= w or y + bh >= h
+        if not toca_borda and area <= max_area:
+            a[lab == i, 3] = 255
+    return a
+
+
+# Olhos do sprite "parada" (centro, raios): o app desenha olhos que seguem o mouse por cima.
+OLHOS_PARADA = [(190, 335, 22, 26), (291, 334, 21, 26)]
+
+
+def apagar_olhos(a: np.ndarray) -> np.ndarray:
+    m = np.zeros(a.shape[:2], np.uint8)
+    for cx, cy, rx, ry in OLHOS_PARADA:
+        cv2.ellipse(m, (cx, cy), (rx + 10, ry + 9), 0, 0, 360, 255, -1)
+    bgr = cv2.cvtColor(np.ascontiguousarray(a[..., :3]), cv2.COLOR_RGB2BGR)
+    a[..., :3] = cv2.cvtColor(cv2.inpaint(bgr, m, 12, cv2.INPAINT_TELEA), cv2.COLOR_BGR2RGB)
+    return a
+
+
 sheet = Image.open(SHEET).convert("RGB")
 session = new_session("isnet-general-use")
 for name, (r, c) in STATES.items():
@@ -105,6 +132,10 @@ for name, (r, c) in STATES.items():
         bgr = cv2.cvtColor(np.ascontiguousarray(sub[..., :3]), cv2.COLOR_RGB2BGR)
         sub[..., :3] = cv2.cvtColor(cv2.inpaint(bgr, cinza, 7, cv2.INPAINT_TELEA), cv2.COLOR_BGR2RGB)
         sprite_arr[ry0:ry1, rx0:rx1] = sub
+    sprite_arr = tapar_buracos(sprite_arr)
+    if name == "parada":
+        Image.fromarray(sprite_arr, "RGBA").save(OUT.parent.parent.parent / "arte/calopsita/parada_com_olhos.png", optimize=True)
+        sprite_arr = apagar_olhos(sprite_arr)
     sprite = Image.fromarray(sprite_arr, "RGBA")
     sprite.save(OUT / f"{name}.png", optimize=True)
     print(name, sprite.size)

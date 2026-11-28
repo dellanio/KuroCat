@@ -34,10 +34,13 @@ const SPRITE_H = 580;
 const SPRITE_KB_Y = 550; // linha do teclado no sprite
 const SPRITE_CX = 250;
 const SCALE = 0.54; // px lógicos por px do sprite (teclado da referência ≈ teclado 65% do app)
+// Olhos do sprite "parada" (apagados no PNG; desenhados aqui para seguir o mouse).
 const EYES = [
-  { x: 189, y: 341 },
-  { x: 292, y: 341 },
+  { x: 190, y: 335, rx: 22, ry: 26 },
+  { x: 291, y: 334, rx: 21, ry: 26 },
 ];
+/** px do sprite por unidade de olhar herdada (que está no espaço 224 px da baleia). */
+const GAZE_GAIN = 2.0;
 
 const FUR = '#eecc80';
 const FUR_LIGHT = '#f8e2a6';
@@ -164,9 +167,14 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
     }
     ctx.globalAlpha = 1;
 
-    // piscada e olhinhos felizes por cima do sprite "parada"
-    const blinking = now < this.blinkUntil;
-    if (this.pose === 'parada' && fade >= 1 && (blinking || happy)) this.drawClosedEyes(ctx, happy);
+    // olhos do sprite "parada": abertos seguindo o mouse, ou fechados (piscar / feliz)
+    if (this.pose === 'parada') {
+      const blinking = now < this.blinkUntil;
+      ctx.globalAlpha = fade;
+      if (blinking || happy) this.drawClosedEyes(ctx, happy);
+      else this.drawOpenEyes(ctx);
+      ctx.globalAlpha = 1;
+    }
 
     // rubor herdado (digitação rápida / carinho): reforça as bochechas
     if (this.blushLevel > 0.08 && this.pose !== 'senha') {
@@ -184,6 +192,45 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
     ctx.restore();
   }
 
+  /** Olhos de botão pretos e brilhantes; o botão desliza para o cursor e o brilho acompanha menos. */
+  private drawOpenEyes(ctx: CanvasRenderingContext2D): void {
+    const gx = Math.max(-9, Math.min(9, this.eyeGazeX * GAZE_GAIN));
+    const gy = Math.max(-7, Math.min(7, this.eyeGazeY * GAZE_GAIN));
+    for (const e of EYES) {
+      // cavidade suave (disfarça o pelo reconstruído atrás do olho)
+      const sock = ctx.createRadialGradient(e.x, e.y, e.rx * 0.6, e.x, e.y, e.rx + 9);
+      sock.addColorStop(0, 'rgba(150, 105, 40, 0.30)');
+      sock.addColorStop(1, 'rgba(150, 105, 40, 0)');
+      ctx.fillStyle = sock;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y + 1, e.rx + 9, e.ry + 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const cx = e.x + gx;
+      const cy = e.y + gy;
+      const body = ctx.createRadialGradient(cx - e.rx * 0.3, cy - e.ry * 0.35, 2, cx, cy, e.ry * 1.05);
+      body.addColorStop(0, '#3a3634');
+      body.addColorStop(0.55, '#141110');
+      body.addColorStop(1, '#050404');
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, e.rx, e.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // brilho principal (canto superior direito, como na arte) + reflexo pequeno
+      const hx = cx + 6 + gx * 0.35;
+      const hy = cy - 10 + gy * 0.35;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 6.5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.beginPath();
+      ctx.arc(cx - 7 + gx * 0.2, cy + 11 + gy * 0.2, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   /** Pálpebras de pelúcia por cima dos olhos de botão: arco para baixo (piscar) ou ^ ^ (feliz). */
   private drawClosedEyes(ctx: CanvasRenderingContext2D, happy: boolean): void {
     for (const e of EYES) {
@@ -192,7 +239,7 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
       grad.addColorStop(1, FUR);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.ellipse(e.x, e.y, 27, 31, 0, 0, Math.PI * 2);
+      ctx.ellipse(e.x, e.y, e.rx + 6, e.ry + 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#1b120c';
       ctx.lineWidth = 6;
