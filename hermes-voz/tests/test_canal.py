@@ -15,23 +15,22 @@ def _w(*pairs):
 
 
 # ---------- palavras ----------
-def test_pixu_ativa_nas_formas_que_o_vosk_ouve():
-    assert is_wake(_w(("pi", 0.93), ("chu", 0.93)), WAKE_PHRASES, 0.8)
-    assert is_wake(_w(("pixel", 0.98)), WAKE_PHRASES, 0.8)
-    assert is_wake(_w(("oi", 1.0), ("pi", 0.94), ("chu", 0.94), ("[unk]", 0.7)), WAKE_PHRASES, 0.8)
-    assert is_wake(_w(("ei", 0.6), ("pixel", 0.85)), WAKE_PHRASES, 0.8)
+def test_pisco_ativa():
+    assert is_wake(_w(("pisco", 1.0)), WAKE_PHRASES, 0.8)
+    assert is_wake(_w(("pisco", 0.98), ("[unk]", 0.7)), WAKE_PHRASES, 0.8)  # seguido de comando
+    assert is_wake(_w(("oi", 1.0), ("pisco", 0.94)), WAKE_PHRASES, 0.8)
+    assert is_wake(_w(("e", 0.6), ("pisco", 1.0)), WAKE_PHRASES, 0.8)  # "Ei, Pisco" ouvido como "e pisco"
 
 
-def test_pixu_rejeita_baixa_confianca_e_palavra_no_meio():
-    assert not is_wake(_w(("pixel", 0.5)), WAKE_PHRASES, 0.8)
-    assert not is_wake(_w(("pi", 0.4), ("chu", 0.5)), WAKE_PHRASES, 0.8)
-    assert not is_wake(_w(("isso", 0.9), ("pixel", 0.95)), WAKE_PHRASES, 0.8)  # "isso é um pixel"
-    assert not is_wake(_w(("bicho", 0.95)), WAKE_PHRASES, 0.8)
+def test_pisco_rejeita_baixa_confianca_e_palavra_no_meio():
+    assert not is_wake(_w(("pisco", 0.5)), WAKE_PHRASES, 0.8)
+    assert not is_wake(_w(("o", 0.9), ("pisco", 0.95)), WAKE_PHRASES, 0.8)  # "o pisco é uma bebida"
+    assert not is_wake(_w(("disco", 0.95)), WAKE_PHRASES, 0.8)
     assert not is_wake({"text": ""}, WAKE_PHRASES, 0.8)
 
 
 def test_tchau_na_transcricao():
-    for t in ("Tchau!", "tchau, Pixú", "Ok, tchau.", "Tchau tchau", "xau", "Valeu, obrigado, tchau!"):
+    for t in ("Tchau!", "tchau, Pisco", "Ok, tchau.", "Tchau tchau", "xau", "Valeu, obrigado, tchau!"):
         assert is_bye_text(t), t
     for t in ("Como se diz tchau em inglês e em francês?", "Que horas são?", ""):
         assert not is_bye_text(t), t
@@ -39,7 +38,7 @@ def test_tchau_na_transcricao():
 
 def test_tchau_local():
     assert is_bye_local(_w(("chau", 0.9)), 0.6)
-    assert is_bye_local(_w(("chau", 0.9), ("pi", 0.6), ("chu", 0.6)), 0.6)
+    assert is_bye_local(_w(("chau", 0.9), ("pisco", 0.6)), 0.6)
     assert not is_bye_local(_w(("chau", 0.4)), 0.6)
     assert not is_bye_local(_w(("sal", 0.9)), 0.6)
     assert not is_bye_local(_w(("chau", 0.9), ("show", 0.9)), 0.6)

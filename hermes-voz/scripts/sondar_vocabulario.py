@@ -1,4 +1,4 @@
-"""Quais palavras candidatas existem no vocabulário do Vosk e como "Pixú"/"Tchau" são ouvidas."""
+"""Quais palavras candidatas existem no vocabulário do Vosk e como a palavra de ativação e "Tchau" são ouvidas (troque CANDS e os textos)."""
 import asyncio
 import json
 import subprocess
@@ -8,8 +8,8 @@ from pathlib import Path
 ROOT = Path(r"D:/projetos-pessoal/KuroCat/hermes-voz")
 from vosk import KaldiRecognizer, Model, SetLogLevel  # noqa: E402
 
-CANDS = ["pixu", "pixú", "pichu", "pixo", "picho", "pi", "xu", "chu", "chuchu", "pixuxa", "bicho", "bixo",
-         "tchau", "chau", "xau", "tiau", "piu", "pichú", "fichu", "peixe", "pisa", "pichou", "chou"]
+CANDS = ["pisco", "pisca", "disco", "risco", "fisco", "cisco", "busco", "francisco", "biscoito", "pisa",
+         "piso", "pista", "pico", "tchau", "chau", "xau"]
 
 SetLogLevel(-1)
 model = Model(str(ROOT / "models" / "vosk-model-small-pt-0.3"))
@@ -29,7 +29,7 @@ def pcm(mp3):
 async def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for text in ["Pixú!", "Pixú, que horas são?", "Tchau!", "Tchau, Pixú."]:
+    for text in ["Pisco!", "Pisco, que horas são?", "Tchau!", "Tchau, Pisco."]:
         for v in ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"]:
             mp3 = out / f"{abs(hash(text + v)) % 10**8}.mp3"
             if not mp3.exists():

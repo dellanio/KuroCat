@@ -136,7 +136,7 @@ async def main():
     link = await keeper.get()
     print(f"\nreativação: canal pronto em {(time.monotonic() - t) * 1000:.0f} ms (quente: {link is keeper.link})")
     print("conversa 2:")
-    await conversa(cfg, keeper, spk, ["Qual é a capital da França?", "Tchau, Pixú."])
+    await conversa(cfg, keeper, spk, ["Qual é a capital da França?", "Tchau, Pisco."])
     await keeper.close()
     spk.stop = True
 

@@ -1,4 +1,4 @@
-"""Bancada das palavras de ativação ("Pixú") e desativação ("Tchau") com fala sintética pt-BR (edge-tts).
+"""Bancada das palavras de ativação ("Pisco") e desativação ("Tchau") com fala sintética pt-BR (edge-tts).
 uso: uv run --extra dev python scripts/bancada_wake.py
 """
 import asyncio
@@ -12,11 +12,11 @@ from gato_voz.config import load  # noqa: E402
 from gato_voz.wake import ByeDetector, WakeDetector  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures"
-WAKE_POS = ["Pixú!", "Pixú.", "Pixú, que horas são?", "Ei, Pixú!", "Oi Pixú, abre o navegador."]
-WAKE_NEG = ["O bicho subiu na árvore.", "Vamos almoçar agora.", "Peguei o peixe.", "Isso é um pixel.",
-            "Hoje está chovendo.", "Abre o navegador para mim.", "Que bicho é esse?", "Tchau!",
-            "Pisa no freio.", "Puxa vida."]
-BYE_POS = ["Tchau!", "Tchau.", "Tchau, Pixú.", "Tchau tchau."]
+WAKE_POS = ["Pisco!", "Pisco.", "Pisco, que horas são?", "Ei, Pisco!", "Oi Pisco, abre o navegador."]
+WAKE_NEG = ["Comprei um disco novo.", "Vamos almoçar agora.", "Corre o risco de chover.", "O pisco é uma bebida.",
+            "Hoje está chovendo.", "Abre o navegador para mim.", "A luz está piscando.", "Tchau!",
+            "Pisa no freio.", "O Francisco chegou.", "Busco você às oito.", "Quer biscoito?"]
+BYE_POS = ["Tchau!", "Tchau.", "Tchau, Pisco.", "Tchau tchau."]
 BYE_NEG = ["Já sei.", "Tá bom.", "Obrigado.", "Show de bola.", "Que horas são?", "Chove amanhã?",
            "Não, só isso.", "Achou o arquivo?"]
 VOICES = ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"]

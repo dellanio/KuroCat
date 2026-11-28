@@ -26,8 +26,8 @@ async def _loop(cfg: config.Config) -> None:
     keeper = LinkKeeper(cfg, speaker, kuro)
     keeper_task = asyncio.create_task(keeper.run())  # abre o canal já, para a 1ª resposta não esperar
     mic.start()
-    log.info("pronto: diga “Pixú” para começar e “Tchau” para encerrar (canal %s)", cfg.voz_url)
-    await kuro.bubble("Diga “Pixú” para falar com o Hermes 🐦 (e “Tchau” para encerrar)", ttl_ms=5000)
+    log.info("pronto: diga “Pisco” para começar e “Tchau” para encerrar (canal %s)", cfg.voz_url)
+    await kuro.bubble("Diga “Pisco” para falar com o Hermes 🐦 (e “Tchau” para encerrar)", ttl_ms=5000)
     from .audio import rms
     peak, n = 0.0, 0
     try:
@@ -53,7 +53,7 @@ async def _loop(cfg: config.Config) -> None:
                     keeper.last_activity = time.monotonic()
                 detector.reset()
                 mic.drain()
-                log.info("voltando a esperar “Pixú”")
+                log.info("voltando a esperar “Pisco”")
     finally:
         keeper_task.cancel()
         await keeper.close()

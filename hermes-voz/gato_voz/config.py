@@ -28,7 +28,7 @@ def _f(name: str, default: float) -> float:
 
 @dataclass
 class Config:
-    # Palavras de ativação ("Pixú") e desativação ("Tchau")
+    # Palavras de ativação ("Pisco") e desativação ("Tchau")
     model_dir: Path = field(default_factory=lambda: Path(os.environ.get("GATO_VOSK_MODEL", ROOT / "models" / "vosk-model-small-pt-0.3")))
     wake_phrases: tuple[str, ...] = WAKE_PHRASES
     wake_min_conf: float = field(default_factory=lambda: _f("GATO_WAKE_MIN_CONF", 0.80))

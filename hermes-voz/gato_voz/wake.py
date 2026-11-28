@@ -1,9 +1,8 @@
-"""Palavras de ativação ("Pixú") e de desativação ("Tchau") com Vosk em modo gramática.
+"""Palavras de ativação ("Pisco") e de desativação ("Tchau") com Vosk em modo gramática.
 
 A gramática restrita faz o reconhecedor escolher entre poucas palavras ou `[unk]`: leve na CPU (roda
-sempre) e offline. Só vale palavra que existe no vocabulário do modelo `small-pt`; "pixu" não existe,
-então "Pixú" é reconhecido pelas formas em que o modelo o ouve: "pi chu" e "pixel"
-(medido com `scripts/sondar_vocabulario.py`). Iscas parecidas entram na gramática para fala comum
+sempre) e offline. Só vale palavra que existe no vocabulário do modelo `small-pt`; "pisco" existe e
+é ouvido com confiança 0,98-1,0 (medido com `scripts/sondar_vocabulario.py`). Iscas parecidas entram na gramática para fala comum
 não virar ativação; exigimos confiança mínima em todas as palavras da frase.
 """
 from __future__ import annotations
@@ -22,17 +21,16 @@ def normalize(text: str) -> str:
     return " ".join(t.split())
 
 
-# Formas em que "Pixú" chega no vocabulário do Vosk.
-WAKE_PHRASES = ("pi chu", "pixel")
+WAKE_PHRASES = ("pisco",)
 # Iscas: fala parecida cai nelas em vez de ativar.
-WAKE_DECOYS = ("bicho", "bichos", "que", "bicha", "pico", "pisa", "pista", "peixe", "chuchu", "chuva", "fichas",
-               "isso", "piche", "lixo", "nicho", "rico", "chuto", "puxa", "chá", "o", "ei", "oi")
+WAKE_DECOYS = ("pisca", "piscar", "disco", "risco", "fisco", "cisco", "busco", "francisco", "biscoito", "pisa",
+               "piso", "pisou", "pista", "pico", "peixe", "isso", "disse", "que", "o", "e", "é", "ei", "oi")
 
 # "Tchau" chega como "chau" no Vosk; na transcrição do canal, como "tchau"/"xau"/"chau".
 BYE_WORDS = ("tchau", "xau", "chau", "tiau", "tchauzinho")
 BYE_LOCAL = ("chau",)
 BYE_DECOYS = ("sal", "já", "chá", "chão", "só", "tá", "sou", "vou", "show", "chove", "achou", "olha", "então",
-              "não", "sim", "obrigado", "tá bom", "pi chu", "pixel")
+              "não", "sim", "obrigado", "tá bom", "pisco")
 
 
 def _find(words: list[dict], phrase: str) -> int:
@@ -47,7 +45,7 @@ def _find(words: list[dict], phrase: str) -> int:
 def is_wake(result: dict, phrases: tuple[str, ...], min_conf: float) -> bool:
     """Ativa se uma frase de ativação aparece no resultado com confiança (pode vir seguida de comando).
 
-    Frase de uma palavra só ("bicho", "pixel") precisa abrir a fala (logo depois de uma pausa) e ter
+    Frase de uma palavra só ("pisco") precisa abrir a fala (logo depois de uma pausa) e ter
     confiança alta, para "o bicho subiu" no meio de uma conversa não ativar.
     """
     words = [w for w in (result.get("result") or []) if w.get("word") != "[unk]"]
@@ -59,11 +57,11 @@ def is_wake(result: dict, phrases: tuple[str, ...], min_conf: float) -> bool:
         seg = words[i:i + n]
         conf = min(w.get("conf", 0.0) for w in seg)
         if n == 1:
-            # aceita "ei/oi" antes ("Ei, Pixú")
-            lead_ok = i == 0 or (i == 1 and words[0].get("word") in ("ei", "oi"))
+            # aceita "ei/oi" antes ("Ei, Pisco"; o Vosk ouve "e"/"é")
+            lead_ok = i == 0 or (i == 1 and words[0].get("word") in ("ei", "oi", "e", "é"))
             if lead_ok and conf >= min_conf:
                 return True
-        elif conf >= min_conf * 0.8:  # duas palavras curtas ("pi chu") vêm com confiança menor cada
+        elif conf >= min_conf * 0.8:  # frases de duas palavras curtas vêm com confiança menor cada
             return True
     return False
 
@@ -71,7 +69,7 @@ def is_wake(result: dict, phrases: tuple[str, ...], min_conf: float) -> bool:
 def is_bye_text(text: str, words: tuple[str, ...] = BYE_WORDS) -> bool:
     """Transcrição do canal pede para encerrar? Só se a fala for curta ou terminar com a palavra.
 
-    "Tchau!", "tchau Pixú", "ok, tchau" encerram; "como se diz tchau em inglês" não.
+    "Tchau!", "tchau Pisco", "ok, tchau" encerram; "como se diz tchau em inglês" não.
     """
     toks = normalize(text).split()
     if not toks:
@@ -83,7 +81,7 @@ def is_bye_text(text: str, words: tuple[str, ...] = BYE_WORDS) -> bool:
 
 
 def is_bye_local(result: dict, min_conf: float) -> bool:
-    """Vosk local: a fala é só "tchau" (aceita "tchau tchau" e "tchau pixú")."""
+    """Vosk local: a fala é só "tchau" (aceita "tchau tchau" e "tchau pisco")."""
     words = [w for w in (result.get("result") or []) if w.get("word") != "[unk]"]
     if not words or words[0].get("word") not in BYE_LOCAL or words[0].get("conf", 0.0) < min_conf:
         return False
