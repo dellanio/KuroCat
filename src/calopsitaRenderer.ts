@@ -60,6 +60,20 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
   /** pata no mouse: posição/velocidade (mola), quanto está "pousada" (0..1) e aperto do clique */
   private armCanvas: HTMLCanvasElement | null = null;
   private paw = { x: 0, y: 0, vx: 0, vy: 0, on: 0, press: 0, side: 0, init: false };
+  /** mãos no teclado: cada uma vai até a tecla apertada daquele lado (mola) e afunda enquanto ela está presa */
+  private keyPaws = [0, 1].map(() => ({ x: 0, y: 0, vx: 0, vy: 0, on: 0, press: 0, tx: 0, ty: 0, hitAt: -1e4, init: false }));
+
+  public override onKeyDown(vk: number, pt: { x: number; y: number }, layout: DaFeiYuLayout, repeat: boolean,
+    useTail: boolean): void {
+    super.onKeyDown(vk, pt, layout, repeat, useTail);
+    if (layout.privacyMode || repeat || useTail) return;
+    const now = performance.now();
+    const mouseBusy = layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900;
+    const kp = this.keyPaws[!mouseBusy && pt.x < layout.kbCenterX - 2 ? 0 : 1];
+    kp.tx = pt.x;
+    kp.ty = pt.y;
+    kp.hitAt = now;
+  }
 
   private ensureImgs(): Record<Pose, HTMLImageElement> {
     if (!this.imgs) {
@@ -371,6 +385,7 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
 
     // asa esquerda no mouse (os outros estados já têm as asas desenhadas no sprite)
     this.updateAndDrawMousePaw(ctx, dt, now, layout, f);
+    this.updateAndDrawKeyPaws(ctx, dt, now, layout, f);
 
     for (const p of this.particles) {
       ctx.save();
@@ -424,6 +439,46 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
     const speed = Math.hypot(P.vx, P.vy);
     this.drawPlushArm(ctx, sh.x, sh.y, P.x, P.y, P.press, P.side, Math.min(1, speed / 220), P.on);
     ctx.restore();
+  }
+
+  /** Duas mãos que pousam na tecla de verdade e afundam junto com ela (por cima do teclado). */
+  private updateAndDrawKeyPaws(ctx: CanvasRenderingContext2D, dt: number, now: number, layout: DaFeiYuLayout,
+    f: { toWorld: (x: number, y: number) => { x: number; y: number } }): void {
+    const typing = !layout.privacyMode && (this.pose === 'digitando' || this.pose === 'brava');
+    const held = [this.leftHand.heldVks.size > 0, this.rightHand.heldVks.size > 0];
+    const step = Math.min(dt, 1 / 30);
+    for (let i = 0; i < 2; i++) {
+      const kp = this.keyPaws[i];
+      const sh = f.toWorld(i === 0 ? 128 : 2 * SPRITE_CX - 128, 478);
+      const rest = f.toWorld(i === 0 ? 112 : 2 * SPRITE_CX - 112, 540);
+      // sem tecla recente daquele lado: mão pairando sobre a fileira do meio, do seu lado
+      const home = { x: layout.kbCenterX + (i === 0 ? -1 : 1) * layout.kbWidth * 0.17, y: layout.kbCenterY };
+      if (!kp.init) Object.assign(kp, { x: rest.x, y: rest.y, tx: home.x, ty: home.y, init: true });
+      const recent = now - kp.hitAt < 900;
+      kp.on += ((typing ? 1 : 0) - kp.on) * (1 - Math.exp(-(typing ? 14 : 6) * dt));
+      const down = held[i] || now - kp.hitAt < 110;
+      kp.press += ((down ? 1 : 0) - kp.press) * (1 - Math.exp(-(down ? 45 : 14) * dt));
+      const gx = recent ? kp.tx : home.x;
+      const gy = (recent ? kp.ty : home.y) - 6 + kp.press * 4; // pontinhas na tecla; afunda no aperto
+      const lift = (1 - kp.press) * (recent ? 3 : 1.5) * Math.abs(Math.sin(now * 0.02 + i * 1.7)); // quica entre teclas
+      const tx = rest.x + (gx - rest.x) * kp.on;
+      const ty = rest.y + (gy - lift - rest.y) * kp.on - Math.sin(Math.PI * kp.on) * 8;
+      const k = 900;
+      const c = 2 * Math.sqrt(k) * 0.8;
+      const sub = Math.max(1, Math.ceil(step / (1 / 240))); // mola rígida: subpassos para não explodir
+      for (let j = 0; j < sub; j++) {
+        const h = step / sub;
+        kp.vx += ((tx - kp.x) * k - kp.vx * c) * h;
+        kp.vy += ((ty - kp.y) * k - kp.vy * c) * h;
+        kp.x += kp.vx * h;
+        kp.y += kp.vy * h;
+      }
+      if (kp.on < 0.04) continue;
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, kp.on * 1.6);
+      this.drawPlushArm(ctx, sh.x, sh.y, kp.x, kp.y, kp.press, 0, Math.min(1, Math.hypot(kp.vx, kp.vy) / 400), kp.on);
+      ctx.restore();
+    }
   }
 
   /** Braço de pelúcia: tubo liso que nasce de dentro do corpo (raiz esfumada), pelinhos na borda e mãozinha. */
