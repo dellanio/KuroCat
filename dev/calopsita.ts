@@ -19,6 +19,9 @@ const scenes: Scene[] = [
   { title: 'digitando com as duas mãos', run: (e, t) => { pulse(e, VK_A, t, 240); pulse(e, VK_L, t + 120, 240); } },
   { title: 'cauda na tecla (espaço)', setup: (e) => { e.setTailKeyConfig('custom', ['space']); e.onKeyDown(VK_SPACE, false); }, run: () => {} },
   { title: 'mão no mouse', run: (e, t) => { if (t % 300 < 16) { e.onMouseDown('left'); setTimeout(() => e.onMouseUp('left'), 120); } } },
+  { title: 'mouse: clique esquerdo segurado', setup: (e) => e.onMouseDown('left'), run: () => {} },
+  { title: 'mouse: clique direito segurado', setup: (e) => e.onMouseDown('right'), run: () => {} },
+  { title: 'mouse: só movendo', run: (e, t) => e.onGlobalMouseMove(0.5 + 0.3 * Math.sin(t / 300), 0.5 + 0.2 * Math.cos(t / 410)) },
   { title: 'senha: tapa os olhos', setup: (e) => e.setPrivacyMode(true), run: () => {} },
   { title: 'carinho: feliz', run: (e) => e.triggerHappyDemo(3000) },
   { title: 'digitando muito rápido: brava', // eslint-disable-next-line @typescript-eslint/no-explicit-any

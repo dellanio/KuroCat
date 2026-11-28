@@ -12,6 +12,9 @@ export interface DaFeiYuLayout {
   kbTiltRad: number;
   mouseBtnX: number;
   mouseBtnY: number;
+  /** centro do mini mouse (lógico) */
+  mouseCX?: number;
+  mouseCY?: number;
   cursor: { x: number; y: number } | null;
   mouseNX: number;
   mouseLeft: boolean;

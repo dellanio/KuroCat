@@ -1026,6 +1026,8 @@ export class KuroCatEngine {
       kbTiltRad: this.kbTiltRad,
       mouseBtnX: mx + localBtnX * c - localBtnY * s,
       mouseBtnY: my + localBtnX * s + localBtnY * c,
+      mouseCX: mx,
+      mouseCY: my + this.deskHopY * 1.35,
       cursor: cursorPt,
       mouseNX: this.lastMouseNX,
       mouseLeft: this.mouseLeftDown,

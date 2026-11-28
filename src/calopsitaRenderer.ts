@@ -45,6 +45,10 @@ const GAZE_GAIN = 2.0;
 const FUR = '#eecc80';
 const FUR_LIGHT = '#f8e2a6';
 const FUR_DARK = '#d9aa55';
+// braço: tons tirados do pelo do sprite na região do ombro (um pouco mais iluminado, fica na frente)
+const ARM = '#e6c07c';
+const ARM_LIGHT = '#f6dc9e';
+const ARM_DARK = '#b98f55';
 
 export class CalopsitaRenderer extends DaFeiYuRenderer {
   private imgs: Record<Pose, HTMLImageElement> | null = null;
@@ -53,7 +57,9 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
   private poseAt = 0;
   private nextCuriousAt = performance.now() + 9000 + Math.random() * 6000;
   private curiousUntil = 0;
-  private mouseWing = { x: 0, y: 0, init: false };
+  /** pata no mouse: posição/velocidade (mola), quanto está "pousada" (0..1) e aperto do clique */
+  private armCanvas: HTMLCanvasElement | null = null;
+  private paw = { x: 0, y: 0, vx: 0, vy: 0, on: 0, press: 0, side: 0, init: false };
 
   private ensureImgs(): Record<Pose, HTMLImageElement> {
     if (!this.imgs) {
@@ -364,21 +370,7 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
     }
 
     // asa esquerda no mouse (os outros estados já têm as asas desenhadas no sprite)
-    const mouseMode = !layout.privacyMode && this.pose === 'parada' &&
-      (layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900);
-    const sh = f.toWorld(118, 470);
-    if (!this.mouseWing.init) {
-      this.mouseWing = { x: sh.x, y: sh.y + 20, init: true };
-    }
-    const press = layout.mouseLeft || layout.mouseRight ? 2.5 : 0;
-    const tx = mouseMode ? layout.mouseBtnX : sh.x + 4;
-    const ty = mouseMode ? layout.mouseBtnY + press : sh.y + 24;
-    const k = 1 - Math.exp(-22 * dt);
-    this.mouseWing.x += (tx - this.mouseWing.x) * k;
-    this.mouseWing.y += (ty - this.mouseWing.y) * k;
-    if (mouseMode || Math.hypot(this.mouseWing.x - (sh.x + 4), this.mouseWing.y - (sh.y + 24)) > 3) {
-      this.drawWing(ctx, sh.x, sh.y, this.mouseWing.x, this.mouseWing.y);
-    }
+    this.updateAndDrawMousePaw(ctx, dt, now, layout, f);
 
     for (const p of this.particles) {
       ctx.save();
@@ -387,6 +379,243 @@ export class CalopsitaRenderer extends DaFeiYuRenderer {
       ctx.fillText(p.kind === 'heart' ? '💛' : '🪶', p.x, p.y);
       ctx.restore();
     }
+  }
+
+  /**
+   * Asa que vai até o mini mouse com movimento de mola: sai do corpo num arco (levanta e pousa),
+   * segue o mouse com leve atraso, afunda no clique e inclina para o botão apertado.
+   */
+  private updateAndDrawMousePaw(ctx: CanvasRenderingContext2D, dt: number, now: number, layout: DaFeiYuLayout,
+    f: { toWorld: (x: number, y: number) => { x: number; y: number } }): void {
+    const mouseMode = !layout.privacyMode && this.pose === 'parada' &&
+      (layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900);
+    const sh = f.toWorld(128, 478); // ombro: dentro do corpo (a raiz do braço é esfumada)
+    const rest = f.toWorld(112, 540); // asa recolhida junto ao corpo
+    const mcx = layout.mouseCX ?? layout.mouseBtnX;
+    const mcy = layout.mouseCY ?? layout.mouseBtnY + 10;
+    const P = this.paw;
+    if (!P.init) Object.assign(P, { x: rest.x, y: rest.y, init: true });
+
+    // pousar/recolher: "on" sobe e desce suave; usado no arco e na transparência
+    P.on += ((mouseMode ? 1 : 0) - P.on) * (1 - Math.exp(-(mouseMode ? 9 : 6) * dt));
+    const clicking = layout.mouseLeft || layout.mouseRight;
+    P.press += ((clicking ? 1 : 0) - P.press) * (1 - Math.exp(-(clicking ? 40 : 16) * dt));
+    const sideT = layout.mouseLeft ? -1 : layout.mouseRight ? 1 : 0;
+    P.side += (sideT - P.side) * (1 - Math.exp(-18 * dt));
+
+    // alvo: em cima do corpo do mouse (um pouco acima do centro), afundando no clique
+    const onX = mcx + P.side * 4.5;
+    const onY = mcy - 7 + P.press * 2.6;
+    const breathe = Math.sin(now * 0.0021) * 0.6 * P.on;
+    const tx = rest.x + (onX - rest.x) * P.on;
+    const ty = rest.y + (onY - rest.y) * P.on + breathe - Math.sin(Math.PI * P.on) * 9; // arco
+    // mola amortecida (pequeno atraso e assentamento ao arrastar o mouse)
+    const k = 260;
+    const c = 2 * Math.sqrt(k) * 0.78;
+    const step = Math.min(dt, 1 / 30);
+    P.vx += ((tx - P.x) * k - P.vx * c) * step;
+    P.vy += ((ty - P.y) * k - P.vy * c) * step;
+    P.x += P.vx * step;
+    P.y += P.vy * step;
+
+    if (P.on < 0.04) return;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, P.on * 1.6);
+    const speed = Math.hypot(P.vx, P.vy);
+    this.drawPlushArm(ctx, sh.x, sh.y, P.x, P.y, P.press, P.side, Math.min(1, speed / 220), P.on);
+    ctx.restore();
+  }
+
+  /** Braço de pelúcia: tubo liso que nasce de dentro do corpo (raiz esfumada), pelinhos na borda e mãozinha. */
+  private drawPlushArm(ctx: CanvasRenderingContext2D, sx: number, sy: number, px: number, py: number,
+    press: number, side: number, motion: number, on: number): void {
+    const dx = px - sx;
+    const dy = py - sy;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
+    // cotovelo cai para fora e para baixo; mais quando o braço está curto (dobrado) ou em movimento
+    const sag = 5 + Math.max(0, 1 - len / 70) * 9 + motion * 4;
+    const cx = (sx + px) / 2 - nx * sag;
+    const cy = (sy + py) / 2 - ny * sag + 3;
+
+    // sombra de contato no mouse (direto no canvas principal)
+    if (on > 0.6) {
+      ctx.save();
+      ctx.globalAlpha *= (on - 0.6) / 0.4;
+      const sg = ctx.createRadialGradient(px, py + 7, 1, px, py + 7, 16);
+      sg.addColorStop(0, `rgba(90, 60, 20, ${(0.24 + press * 0.12).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(90, 60, 20, 0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 7, 16, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // desenha num canvas auxiliar para poder esfumar a raiz (o braço "sai" do corpo)
+    const tr = ctx.getTransform();
+    const res = Math.max(1, Math.min(4, Math.hypot(tr.a, tr.b)));
+    const pad = 20;
+    const minX = Math.min(sx, cx, px) - pad;
+    const minY = Math.min(sy, cy, py) - pad;
+    const maxX = Math.max(sx, cx, px) + pad;
+    const maxY = Math.max(sy, cy, py) + pad;
+    const w = Math.ceil((maxX - minX) * res);
+    const h = Math.ceil((maxY - minY) * res);
+    if (!this.armCanvas) this.armCanvas = document.createElement('canvas');
+    const cv = this.armCanvas;
+    if (cv.width < w || cv.height < h) {
+      cv.width = Math.max(cv.width, w);
+      cv.height = Math.max(cv.height, h);
+    }
+    const o = cv.getContext('2d');
+    if (!o) return;
+    o.setTransform(1, 0, 0, 1, 0, 0);
+    o.globalCompositeOperation = 'source-over';
+    o.clearRect(0, 0, w, h);
+    o.setTransform(res, 0, 0, res, -minX * res, -minY * res);
+
+    // contorno do tubo ao longo da curva
+    const n = 18;
+    const L: Array<[number, number]> = [];
+    const R: Array<[number, number]> = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const q = 1 - t;
+      const x = q * q * sx + 2 * q * t * cx + t * t * px;
+      const y = q * q * sy + 2 * q * t * cy + t * t * py;
+      const tx = 2 * q * (cx - sx) + 2 * t * (px - cx);
+      const ty = 2 * q * (cy - sy) + 2 * t * (py - cy);
+      const tl = Math.max(0.001, Math.hypot(tx, ty));
+      const r = 10.5 - t * 2.6;
+      L.push([x - (ty / tl) * r, y + (tx / tl) * r]);
+      R.push([x + (ty / tl) * r, y - (tx / tl) * r]);
+    }
+    // qual lado é o de cima (recebe luz)
+    const upIsL = L[n >> 1][1] < R[n >> 1][1];
+    const up = upIsL ? L : R;
+    const down = upIsL ? R : L;
+    const mid = [(L[n >> 1][0] + R[n >> 1][0]) / 2, (L[n >> 1][1] + R[n >> 1][1]) / 2];
+    const g = o.createLinearGradient(up[n >> 1][0], up[n >> 1][1] - 2, down[n >> 1][0], down[n >> 1][1] + 2);
+    g.addColorStop(0, ARM_LIGHT);
+    g.addColorStop(0.45, ARM);
+    g.addColorStop(1, ARM_DARK);
+    o.fillStyle = g;
+    o.beginPath();
+    o.moveTo(L[0][0], L[0][1]);
+    for (const pt of L) o.lineTo(pt[0], pt[1]);
+    // ponta arredondada no punho
+    o.arc(px, py, Math.hypot(L[n][0] - px, L[n][1] - py), Math.atan2(L[n][1] - py, L[n][0] - px),
+      Math.atan2(R[n][1] - py, R[n][0] - px), false);
+    for (let i = n; i >= 0; i--) o.lineTo(R[i][0], R[i][1]);
+    o.closePath();
+    o.fill();
+
+    // pelinhos: tracinhos curtos saindo da borda (claros em cima, escuros embaixo)
+    o.lineCap = 'round';
+    o.lineWidth = 1.15;
+    const fuzz = (edge: Array<[number, number]>, other: Array<[number, number]>, color: string) => {
+      o.strokeStyle = color;
+      o.beginPath();
+      for (let i = 1; i < edge.length; i++) {
+        for (let k = 0; k < 2; k++) {
+          const t = k / 2;
+          const ex = edge[i - 1][0] + (edge[i][0] - edge[i - 1][0]) * t;
+          const ey = edge[i - 1][1] + (edge[i][1] - edge[i - 1][1]) * t;
+          const ox = other[i][0] - edge[i][0];
+          const oy = other[i][1] - edge[i][1];
+          const ol = Math.max(0.001, Math.hypot(ox, oy));
+          const j = Math.sin(i * 12.9898 + k * 78.233) * 0.5 + 0.5;
+          const l = 1.4 + j * 1.6;
+          o.moveTo(ex + (ox / ol) * 1.2, ey + (oy / ol) * 1.2);
+          o.lineTo(ex - (ox / ol) * l + (j - 0.5) * 1.2, ey - (oy / ol) * l);
+        }
+      }
+      o.stroke();
+    };
+    fuzz(up, down, ARM_LIGHT);
+    fuzz(down, up, ARM_DARK);
+    // brilho macio ao longo do dorso
+    o.strokeStyle = 'rgba(255, 246, 214, 0.55)';
+    o.lineWidth = 2.2;
+    o.beginPath();
+    for (let i = 3; i <= n - 2; i++) {
+      const x = up[i][0] * 0.62 + down[i][0] * 0.38;
+      const y = up[i][1] * 0.62 + down[i][1] * 0.38;
+      if (i === 3) o.moveTo(x, y);
+      else o.lineTo(x, y);
+    }
+    o.stroke();
+
+    // raiz esfumada: o braço vai sumindo para dentro do corpo
+    o.globalCompositeOperation = 'destination-in';
+    const fade = o.createLinearGradient(sx, sy, sx + dx * 0.42, sy + dy * 0.42);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    o.fillStyle = fade;
+    o.fillRect(minX, minY, maxX - minX, maxY - minY);
+    o.globalCompositeOperation = 'source-over';
+
+    // mãozinha (sem esfumar)
+    this.drawPlushHand(o, px, py, Math.atan2(py - cy, px - cx), press, side);
+    void mid;
+
+    ctx.drawImage(cv, 0, 0, w, h, minX, minY, w / res, h / res);
+  }
+
+  /** Mãozinha de pelúcia com três pontinhas de pena; achata no clique e a do botão apertado desce. */
+  private drawPlushHand(o: CanvasRenderingContext2D, px: number, py: number, ang: number, press: number,
+    side: number): void {
+    o.save();
+    o.translate(px, py);
+    o.rotate(ang * 0.22 + side * 0.16);
+    o.scale(1 + press * 0.08, 1 - press * 0.14);
+    const hw = 12.5;
+    const hh = 10;
+    o.shadowColor = 'rgba(110, 70, 20, 0.32)';
+    o.shadowBlur = 3;
+    o.shadowOffsetY = 1.5;
+    for (let i = -1; i <= 1; i++) {
+      const tap = press * Math.max(0, 1 - Math.abs(i - side)) * 2.4;
+      const fx = i * 6.3;
+      const fy = hh - 2.5 + (i === 0 ? 1.6 : 0) + tap;
+      const fg = o.createRadialGradient(fx - 1.5, fy - 2.2, 0.5, fx, fy, 5.4);
+      fg.addColorStop(0, ARM_LIGHT);
+      fg.addColorStop(1, ARM_DARK);
+      o.fillStyle = fg;
+      o.beginPath();
+      o.ellipse(fx, fy, 4.8, 4.4, 0, 0, Math.PI * 2);
+      o.fill();
+    }
+    const hg = o.createRadialGradient(-4, -5, 1, 0, 0, hw * 1.15);
+    hg.addColorStop(0, '#fbe7b4');
+    hg.addColorStop(0.55, ARM_LIGHT);
+    hg.addColorStop(1, ARM);
+    o.fillStyle = hg;
+    o.beginPath();
+    o.ellipse(0, 0, hw, hh, 0, 0, Math.PI * 2);
+    o.fill();
+    o.shadowColor = 'transparent';
+    // vincos entre as pontinhas e pelinhos no dorso
+    o.strokeStyle = 'rgba(150, 105, 50, 0.45)';
+    o.lineWidth = 1;
+    o.lineCap = 'round';
+    for (const x of [-3.2, 3.2]) {
+      o.beginPath();
+      o.moveTo(x, hh - 5);
+      o.lineTo(x * 1.05, hh - 1.5);
+      o.stroke();
+    }
+    o.strokeStyle = 'rgba(255, 250, 225, 0.8)';
+    o.lineWidth = 1.1;
+    for (const [x0, y0, x1, y1] of [[-7, -4, -3.5, -6.5], [-1.5, -6.5, 2, -8], [3.5, -5, 7, -6]]) {
+      o.beginPath();
+      o.moveTo(x0, y0);
+      o.lineTo(x1, y1);
+      o.stroke();
+    }
+    o.restore();
   }
 
   /** Asinha felpuda saindo do ombro até o ponto (mouse), com pontinhas de pena. */
