@@ -1,5 +1,5 @@
-"""Bancada da palavra de ativação com fala sintética pt-BR (edge-tts), sem microfone.
-uso: uv run python scripts/bancada_wake.py
+"""Bancada das palavras de ativação ("Pixú") e desativação ("Tchau") com fala sintética pt-BR (edge-tts).
+uso: uv run --extra dev python scripts/bancada_wake.py
 """
 import asyncio
 import subprocess
@@ -9,12 +9,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from gato_voz.config import load  # noqa: E402
-from gato_voz.wake import WakeDetector  # noqa: E402
+from gato_voz.wake import ByeDetector, WakeDetector  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures"
-POS = ["Ei, gato.", "Oi, gato!", "Ei gato, que horas são?", "Hey, gato."]
-NEG = ["Ei, gente.", "O gato subiu no telhado.", "Vamos almoçar agora.", "Ei, garoto.", "Ei, Google.",
-       "Peguei o prato.", "Hoje está calor.", "Abre o navegador para mim."]
+WAKE_POS = ["Pixú!", "Pixú.", "Pixú, que horas são?", "Ei, Pixú!", "Oi Pixú, abre o navegador."]
+WAKE_NEG = ["O bicho subiu na árvore.", "Vamos almoçar agora.", "Peguei o peixe.", "Isso é um pixel.",
+            "Hoje está chovendo.", "Abre o navegador para mim.", "Que bicho é esse?", "Tchau!",
+            "Pisa no freio.", "Puxa vida."]
+BYE_POS = ["Tchau!", "Tchau.", "Tchau, Pixú.", "Tchau tchau."]
+BYE_NEG = ["Já sei.", "Tá bom.", "Obrigado.", "Show de bola.", "Que horas são?", "Chove amanhã?",
+           "Não, só isso.", "Achou o arquivo?"]
 VOICES = ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"]
 
 
@@ -28,8 +32,8 @@ def to_pcm(mp3) -> bytes:
                           capture_output=True, check=True).stdout
 
 
-def detect(cfg, pcm) -> tuple[bool, dict]:
-    d = WakeDetector(cfg.model_dir, cfg.wake_phrases, cfg.wake_min_conf)
+def detect(make, pcm) -> tuple[bool, dict]:
+    d = make()
     pad = b"\x00" * 16000  # 0,5 s de silêncio antes/depois
     data = pad + pcm + pad * 2
     for i in range(0, len(data), 3200):
@@ -41,20 +45,28 @@ def detect(cfg, pcm) -> tuple[bool, dict]:
 async def main():
     FIX.mkdir(parents=True, exist_ok=True)
     cfg = load()
-    ok = 0
-    total = 0
-    for label, texts, want in (("POS", POS, True), ("NEG", NEG, False)):
-        for t in texts:
-            for v in VOICES:
-                mp3 = FIX / f"{label}_{abs(hash(t)) % 10**8}_{v.split('-')[2]}.mp3"
-                if not mp3.exists():
-                    await synth(t, v, mp3)
-                got, last = detect(cfg, to_pcm(mp3))
-                total += 1
-                ok += got == want
-                conf = [round(w.get("conf", 0), 2) for w in last.get("result", [])]
-                print(f"{'OK ' if got == want else 'ERR'} {label} {v.split('-')[2]:9} {t!r:32} -> {last.get('text')!r} {conf}")
-    print(f"\n{ok}/{total} corretos")
+    makers = {
+        "ATIVA": lambda: WakeDetector(cfg.model_dir, cfg.wake_phrases, cfg.wake_min_conf),
+        "TCHAU": lambda: ByeDetector(cfg.model_dir, cfg.bye_min_conf),
+    }
+    total = {}
+    for kind, pos, neg in (("ATIVA", WAKE_POS, WAKE_NEG), ("TCHAU", BYE_POS, BYE_NEG)):
+        ok = n = 0
+        for label, texts, want in (("POS", pos, True), ("NEG", neg, False)):
+            for t in texts:
+                for v in VOICES:
+                    mp3 = FIX / f"{label}_{abs(hash(t)) % 10**8}_{v.split('-')[2]}.mp3"
+                    if not mp3.exists():
+                        await synth(t, v, mp3)
+                    got, last = detect(makers[kind], to_pcm(mp3))
+                    n += 1
+                    ok += got == want
+                    conf = [(w.get("word"), round(w.get("conf", 0), 2)) for w in last.get("result", [])]
+                    print(f"{'OK ' if got == want else 'ERR'} {kind} {label} {v.split('-')[2][:9]:9} {t!r:32} -> {conf}")
+        total[kind] = (ok, n)
+    print()
+    for k, (ok, n) in total.items():
+        print(f"{k}: {ok}/{n} corretos")
 
 
 asyncio.run(main())

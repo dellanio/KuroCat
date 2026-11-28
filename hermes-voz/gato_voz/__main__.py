@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import time
 
 from . import config
 from .kuro import Kuro
@@ -13,17 +14,20 @@ log = logging.getLogger("gato_voz")
 
 async def _loop(cfg: config.Config) -> None:
     from .audio import Mic, Speaker
-    from .canal import Conversation
-    from .wake import WakeDetector
+    from .canal import Conversation, LinkKeeper
+    from .wake import ByeDetector, WakeDetector
 
     kuro = Kuro(cfg.kuro_url)
     detector = WakeDetector(cfg.model_dir, cfg.wake_phrases, cfg.wake_min_conf)
+    bye = ByeDetector(cfg.model_dir, cfg.bye_min_conf) if cfg.bye_local else None
     loop = asyncio.get_running_loop()
     mic = Mic(loop, cfg.input_device)
-    speaker = Speaker(cfg.output_device)
+    speaker = Speaker(cfg.output_device, cfg.prebuffer_ms, cfg.rebuffer_ms)
+    keeper = LinkKeeper(cfg, speaker, kuro)
+    keeper_task = asyncio.create_task(keeper.run())  # abre o canal já, para a 1ª resposta não esperar
     mic.start()
-    log.info("pronto: diga “Ei, gato” (canal %s)", cfg.voz_url)
-    await kuro.bubble("Diga “Ei, gato” para falar com o Hermes 🐾", ttl_ms=5000)
+    log.info("pronto: diga “Pixú” para começar e “Tchau” para encerrar (canal %s)", cfg.voz_url)
+    await kuro.bubble("Diga “Pixú” para falar com o Hermes 🐦 (e “Tchau” para encerrar)", ttl_ms=5000)
     from .audio import rms
     peak, n = 0.0, 0
     try:
@@ -41,11 +45,18 @@ async def _loop(cfg: config.Config) -> None:
                 detector.last = {}
             if hit:
                 log.info("ativado!")
-                await Conversation(cfg, mic.queue, speaker, kuro).run()
+                keeper.in_use = True
+                try:
+                    await Conversation(cfg, mic.queue, speaker, kuro, keeper.get, bye).run()
+                finally:
+                    keeper.in_use = False
+                    keeper.last_activity = time.monotonic()
                 detector.reset()
                 mic.drain()
-                log.info("voltando a esperar “Ei, gato”")
+                log.info("voltando a esperar “Pixú”")
     finally:
+        keeper_task.cancel()
+        await keeper.close()
         mic.stop()
         speaker.close()
 
@@ -57,6 +68,7 @@ def main() -> None:
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.INFO, format="%(asctime)s %(message)s")
+    logging.getLogger("websockets").setLevel(logging.INFO)
     cfg = config.load()
     if a.listar_dispositivos:
         import sounddevice as sd
@@ -67,7 +79,7 @@ def main() -> None:
         async def t():
             k = Kuro(cfg.kuro_url)
             print("wake", await k.action("wake", sound=True))
-            print("status", await k.status("waiting", "Miau? Pode falar.", ttl_ms=4000))
+            print("status", await k.status("waiting", "Piu? Pode falar.", ttl_ms=4000))
         asyncio.run(t())
         return
     try:
