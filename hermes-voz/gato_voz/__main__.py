@@ -24,11 +24,23 @@ async def _loop(cfg: config.Config) -> None:
     mic.start()
     log.info("pronto: diga “Ei, gato” (canal %s)", cfg.voz_url)
     await kuro.bubble("Diga “Ei, gato” para falar com o Hermes 🐾", ttl_ms=5000)
+    from .audio import rms
+    peak, n = 0.0, 0
     try:
         while True:
             chunk = await mic.queue.get()
-            if detector.feed(chunk):
-                log.info("ativado: %s", detector.last)
+            peak, n = max(peak, rms(chunk)), n + 1
+            if n >= 30:  # a cada 3 s
+                log.debug("nível do microfone (pico 3 s): %.0f  (fala precisa passar de %.0f)", peak, cfg.vad_rms)
+                peak, n = 0.0, 0
+            hit = detector.feed(chunk)
+            if detector.last:
+                if detector.last.get("text"):
+                    log.debug("ouvi: %r %s", detector.last.get("text"),
+                              [round(w.get("conf", 0), 2) for w in detector.last.get("result", [])])
+                detector.last = {}
+            if hit:
+                log.info("ativado!")
                 await Conversation(cfg, mic.queue, speaker, kuro).run()
                 detector.reset()
                 mic.drain()
