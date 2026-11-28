@@ -10,6 +10,7 @@ import {
 import { catAudio } from './audio';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
+import { CalopsitaRenderer } from './calopsitaRenderer';
 
 export const LOGICAL_W = 420;
 export const LOGICAL_H = 440;
@@ -266,7 +267,10 @@ export class KuroCatEngine {
   private renderScale = 1.0;
   private chromaKeyBg: string | null = null;
   private embedded = false;
-  private dafeiyu = new DaFeiYuRenderer();
+  private bigFish = new DaFeiYuRenderer();
+  private calopsita: CalopsitaRenderer | null = null;
+  /** Companheira 2D ativa da família 'dafeiyu' (baleia ou calopsita). */
+  private dafeiyu: DaFeiYuRenderer = this.bigFish;
   private catTail = {
     heldVks: new Set<number>(),
     targetX: 320,
@@ -927,10 +931,16 @@ export class KuroCatEngine {
   }
 
   public setCatAppearance(breedId: string, skin?: CatSkinConfig | null): void {
-    if (breedId !== 'dafeiyu' && this.catBreed === 'dafeiyu') {
+    const companion = breedId === 'dafeiyu' || breedId === 'calopsita';
+    if (!companion && this.catBreed === 'dafeiyu') {
       this.dafeiyu.releaseSprites();
     }
-    if (breedId === 'dafeiyu') {
+    if (companion) {
+      const next = breedId === 'calopsita' ? (this.calopsita ??= new CalopsitaRenderer()) : this.bigFish;
+      if (next !== this.dafeiyu) {
+        this.dafeiyu.releaseSprites();
+        this.dafeiyu = next;
+      }
       this.catBreed = 'dafeiyu';
       this.customSkin = null;
       catAudio.setPurrIntensity(0);

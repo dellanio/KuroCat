@@ -25,7 +25,7 @@ export interface DaFeiYuLayout {
   peekAmount?: number;
 }
 
-interface HandState {
+export interface HandState {
   x: number;
   y: number;
   tx: number;
@@ -35,14 +35,14 @@ interface HandState {
   heldVks: Set<number>;
 }
 
-interface WaterRipple {
+export interface WaterRipple {
   x: number;
   y: number;
   r: number;
   life: number;
 }
 
-interface FloatingParticle {
+export interface FloatingParticle {
   x: number;
   y: number;
   vx: number;
@@ -60,37 +60,37 @@ interface FloatingParticle {
  * support, and adorable hands-covering-eyes password privacy mode.
  */
 export class DaFeiYuRenderer {
-  private sprites: Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> | null = null;
-  private hairBangsCanvas: HTMLCanvasElement | null = null;
-  private hairBangsAttempted = false;
+  protected sprites: Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> | null = null;
+  protected hairBangsCanvas: HTMLCanvasElement | null = null;
+  protected hairBangsAttempted = false;
 
-  private lastKeyAt = -10000;
-  private lastKeyGazeAt = -10000;
-  private lastKeyPtX = 214;
-  private lastKeyPtY = 353;
-  private lastMouseClickAt = -10000;
-  private keyTimes: number[] = [];
-  private typingHeat = 0;
-  private blushLevel = 0;
-  private moodTier: 0 | 1 | 2 = 0;
-  private moodChangedAt = -10000;
-  private nextBlinkAt = performance.now() + 3600 + Math.random() * 2600;
-  private blinkUntil = 0;
+  protected lastKeyAt = -10000;
+  protected lastKeyGazeAt = -10000;
+  protected lastKeyPtX = 214;
+  protected lastKeyPtY = 353;
+  protected lastMouseClickAt = -10000;
+  protected keyTimes: number[] = [];
+  protected typingHeat = 0;
+  protected blushLevel = 0;
+  protected moodTier: 0 | 1 | 2 = 0;
+  protected moodChangedAt = -10000;
+  protected nextBlinkAt = performance.now() + 3600 + Math.random() * 2600;
+  protected blinkUntil = 0;
 
   // Live2D eye gaze offset in native 224x278 sprite pixel coordinates
-  private eyeGazeX = 0;
-  private eyeGazeY = 0;
+  protected eyeGazeX = 0;
+  protected eyeGazeY = 0;
 
-  private bodyShiftX = 0;
-  private bodyShiftVel = 0;
-  private bodyShiftTarget = 0;
-  private bodyTilt = 0;
-  private bodyTiltVel = 0;
-  private bodyTiltTarget = 0;
-  private bodyDiveY = 0;
-  private bodyBob = 0;
+  protected bodyShiftX = 0;
+  protected bodyShiftVel = 0;
+  protected bodyShiftTarget = 0;
+  protected bodyTilt = 0;
+  protected bodyTiltVel = 0;
+  protected bodyTiltTarget = 0;
+  protected bodyDiveY = 0;
+  protected bodyBob = 0;
 
-  private leftHand: HandState = {
+  protected leftHand: HandState = {
     x: 155,
     y: 312,
     tx: 155,
@@ -99,7 +99,7 @@ export class DaFeiYuRenderer {
     squash: 0,
     heldVks: new Set(),
   };
-  private rightHand: HandState = {
+  protected rightHand: HandState = {
     x: 235,
     y: 312,
     tx: 235,
@@ -109,7 +109,7 @@ export class DaFeiYuRenderer {
     heldVks: new Set(),
   };
 
-  private tail = {
+  protected tail = {
     relX: 84,
     relY: -36,
     activeWag: 0,
@@ -124,14 +124,14 @@ export class DaFeiYuRenderer {
     phase: 0,
   };
 
-  private ripples: WaterRipple[] = [];
-  private particles: FloatingParticle[] = [];
+  protected ripples: WaterRipple[] = [];
+  protected particles: FloatingParticle[] = [];
 
   constructor() {
     // Sprites are lazy-loaded on first render so default cat skins never decode 4 PNGs into RAM.
   }
 
-  private ensureSprites(): Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> {
+  protected ensureSprites(): Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> {
     if (!this.sprites) {
       const mk = (src: string) => {
         const img = new Image();
@@ -296,7 +296,7 @@ export class DaFeiYuRenderer {
     }
   }
 
-  private spawnParticles(x: number, y: number, count: number, onlyDrop: boolean): void {
+  protected spawnParticles(x: number, y: number, count: number, onlyDrop: boolean): void {
     for (let i = 0; i < count; i++) {
       this.particles.push({
         x: x + (Math.random() - 0.5) * (onlyDrop ? 28 : 48),
@@ -519,7 +519,7 @@ export class DaFeiYuRenderer {
     }
   }
 
-  private computeGeom(now: number, layout: DaFeiYuLayout) {
+  protected computeGeom(now: number, layout: DaFeiYuLayout) {
     const charX = layout.is108 ? 268 : 192;
     const baseCharY = layout.is108 ? 366 : 364;
     const breath = Math.sin(now * 0.0034) * 2.2 + this.bodyBob * 3.8 + this.bodyDiveY;
@@ -552,7 +552,7 @@ export class DaFeiYuRenderer {
     };
   }
 
-  private ensureHairBangsCanvas(img: HTMLImageElement): HTMLCanvasElement | null {
+  protected ensureHairBangsCanvas(img: HTMLImageElement): HTMLCanvasElement | null {
     if (this.hairBangsAttempted) return this.hairBangsCanvas;
     if (!img.complete || img.naturalWidth <= 0) return null;
     this.hairBangsAttempted = true;
@@ -601,7 +601,7 @@ export class DaFeiYuRenderer {
     }
   }
 
-  private traceClosedSpline(
+  protected traceClosedSpline(
     ctx: CanvasRenderingContext2D,
     pts: ReadonlyArray<readonly [number, number]>,
   ): void {
@@ -627,7 +627,7 @@ export class DaFeiYuRenderer {
    * Draws Live2D-style moving sapphire eyes in native 224x278 sprite space when looking toward mouse/keyboard.
    * Smoothly crossfades to 100% original untouched sprite pixels when looking straight ahead at rest.
    */
-  private renderLiveEyes(
+  protected renderLiveEyes(
     ctx: CanvasRenderingContext2D,
     gazeX: number,
     gazeY: number,
@@ -1014,7 +1014,7 @@ export class DaFeiYuRenderer {
     }
   }
 
-  private drawWhaleTail(
+  protected drawWhaleTail(
     ctx: CanvasRenderingContext2D,
     rootX: number,
     rootY: number,
@@ -1179,7 +1179,7 @@ export class DaFeiYuRenderer {
     ctx.restore();
   }
 
-  private drawChubbyArm(
+  protected drawChubbyArm(
     ctx: CanvasRenderingContext2D,
     sx: number,
     sy: number,

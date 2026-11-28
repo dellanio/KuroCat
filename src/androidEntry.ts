@@ -122,7 +122,7 @@ function applySettings(payload: AndroidSettingsPayload): void {
   if (typeof payload.headphones === 'boolean') {
     currentHeadphones = payload.headphones;
   }
-  engine.setHeadphones(currentHeadphones && skin.id !== 'dafeiyu');
+  engine.setHeadphones(currentHeadphones && skin.id !== 'dafeiyu' && skin.id !== 'calopsita');
 
   if (payload.tailKeyMode !== undefined) {
     const mode: TailKeyMode =

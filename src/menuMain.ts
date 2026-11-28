@@ -407,7 +407,7 @@ function syncUI(): void {
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
 
-  const isDafeiyu = settings.catBreed === 'dafeiyu';
+  const isDafeiyu = settings.catBreed === 'dafeiyu' || settings.catBreed === 'calopsita';
   const styleCardEl = document.getElementById('style-card');
   if (styleCardEl) {
     styleCardEl.classList.toggle('hidden', isDafeiyu);
